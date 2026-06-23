@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  wslFile front-end D — sparse (external-location) MSIX that registers an in-process IExplorerCommand
+  COM handler (wslfile_shell.dll), surfacing a "top-level" wslFile submenu in the new Win11 context menu.
+
+  Key decisions (confirmed against MS Learn 2026-06-16 "Integrate a packaged desktop app with File Explorer"
+  and validated with the makeappx schema):
+   - The in-proc shell handler uses the base `com:` com:SurrogateServer + com:Class (Path on the Class,
+     ThreadingModel=STA). This is Microsoft's official pattern for this scenario; a runFullTrust package
+     can register a surrogate server. (Do NOT use com4:InProcessServer — that is a different mechanism with
+     extra in-proc restrictions.)
+   - One CLSID per context (file / folder / background), each mapping to a different flat leaf list.
+   - sparse: uap10:AllowExternalContent=true, dll/exe live in the external location (not inside the .msix);
+     makeappx needs /nv, Add-AppxPackage needs -ExternalLocation.
+   - Application uses uap10:TrustLevel=mediumIL + uap10:RuntimeBehavior=win32App (not a FullTrust EntryPoint).
+
+  Publisher MUST match the signing certificate's Subject character-for-character, otherwise install fails with 0x800B0109.
+  After install, explorer.exe must be restarted before it loads (a documented limitation of MSIX shell exts, not a bug).
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  IgnorableNamespaces="uap uap10 rescap desktop4 desktop5 com">
+
+  <Identity Name="dev.wslfile.shell" Publisher="CN=wslFile Dev" Version="0.1.0.0" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>wslFile</DisplayName>
+    <PublisherDisplayName>wslFile</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+  </Properties>
+
+  <Dependencies>
+    <!-- Win11-only (new-style menu + MSIX shell ext). MaxVersionTested=10.0.26100.1 is the documented
+         workaround for the 24H2/build 26100 context-menu regression (and the feature only appears on
+         >= 10.0.21301.0). If the menu does not show, raise this value to the machine's full build
+         (winver) and repackage. -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.1" />
+  </Dependencies>
+
+  <Resources><Resource Language="en-us" /></Resources>
+
+  <Applications>
+    <Application Id="wslFile" Executable="wslfile-gui.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
+      <uap:VisualElements AppListEntry="none" DisplayName="wslFile" Description="WSL file operations from File Explorer"
+        BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+
+        <!-- (1) in-process COM server: three CLSIDs share the same DLL. -->
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="wslFile shell (files)">
+              <com:Class Id="4e3730c5-2e93-4298-99a0-61a0385c0e59" Path="wslfile_shell.dll" ThreadingModel="STA" />
+            </com:SurrogateServer>
+            <com:SurrogateServer DisplayName="wslFile shell (dir)">
+              <com:Class Id="71ebc8d3-ea03-4e99-813c-176724e0f079" Path="wslfile_shell.dll" ThreadingModel="STA" />
+            </com:SurrogateServer>
+            <com:SurrogateServer DisplayName="wslFile shell (background)">
+              <com:Class Id="7a084eb9-0521-4383-93de-b73b8ff20439" Path="wslfile_shell.dll" ThreadingModel="STA" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+
+        <!-- (2) Each item type -> matching CLSID. Leaf items/labels/separators are all generated inside the DLL via IExplorerCommand. -->
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type="*">
+              <desktop5:Verb Id="wslFileAny" Clsid="4e3730c5-2e93-4298-99a0-61a0385c0e59" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="wslFileDir" Clsid="71ebc8d3-ea03-4e99-813c-176724e0f079" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory\Background">
+              <desktop5:Verb Id="wslFileBg" Clsid="7a084eb9-0521-4383-93de-b73b8ff20439" />
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+</Package>

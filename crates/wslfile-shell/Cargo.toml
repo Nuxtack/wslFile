@@ -1,0 +1,47 @@
+[package]
+name = "wslfile-shell"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "wslFile front-end D: IExplorerCommand in-process COM handler (top-level Win11 context menu), packaged as a self-signed sparse MSIX."
+
+# ── Standalone workspace (deliberately detached from root) ─────────────────────────────────────────
+# This cdylib is loaded into explorer.exe. The root workspace's [profile.release] uses
+# panic="abort", and abort would "terminate explorer along with it"; catch_unwind is also
+# completely ineffective under abort. panic cannot be overridden in a per-package profile
+# either (cargo hard-errors). Solution: this crate forms its own workspace, independently using
+# panic="unwind", then wraps each COM boundary in catch_unwind to convert into an HRESULT, so
+# explorer can survive an unexpected panic.
+[workspace]
+
+[lib]
+name = "wslfile_shell"          # → wslfile_shell.dll
+crate-type = ["cdylib", "rlib"] # rlib so cargo test can run unit tests
+
+[build-dependencies]
+serde_json = "1"                # Build-time only: reads the single-source locale JSON to generate a static table; not included in the DLL
+
+[dependencies]
+windows-core = "0.62"
+windows-implement = "0.60"
+
+[dependencies.windows]
+version = "0.62"                # Resolves to 0.62.2 (verified to compile on this machine)
+features = [
+    "Win32_Foundation",
+    "Win32_Security",                 # Required by CreateProcessW (SECURITY_ATTRIBUTES)
+    "Win32_System_Com",               # IClassFactory / IBindCtx / CoTaskMemFree
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_LibraryLoader",     # GetModuleHandleExW / GetModuleFileNameW (the exe next to the DLL)
+    "Win32_System_Threading",         # CreateProcessW / STARTUPINFOW / PROCESS_INFORMATION
+    "Win32_UI_Shell",                 # IExplorerCommand / IShellItemArray / SHStrDupW
+    "Win32_UI_Shell_Common",
+    "Win32_Globalization",            # GetUserPreferredUILanguages (follow the system language)
+]
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+codegen-units = 1
+panic = "unwind"                # Must NOT be "abort": a panic must not terminate explorer.exe

@@ -1,0 +1,13 @@
+[package]
+name = "wslfile-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Thin CLI front-end for wslfile-core (testing / scripting / headless)."
+
+[[bin]]
+name = "wslfile"
+path = "src/main.rs"
+
+[dependencies]
+wslfile-core = { path = "../wslfile-core" }

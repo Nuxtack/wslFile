@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/wslfile-core",
+    "crates/wslfile-cli",
+    "crates/wslfile-gui",
+]
+# Note: crates/wslfile-shell is deliberately NOT listed as a member.
+# It is an in-process COM DLL loaded into explorer.exe and must be compiled with panic="unwind"
+# (a panic must not take down explorer; catch_unwind has no effect under panic="abort").
+# Since panic cannot be overridden in a per-package profile, that crate forms its own standalone
+# workspace (see the [workspace] and [profile.release] in crates/wslfile-shell/Cargo.toml).
+# Build it separately with packaging/build-msix.ps1.
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = ""
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+panic = "abort"
+codegen-units = 1
