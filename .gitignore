@@ -33,6 +33,9 @@ dist/
 *.tar.zst
 *.tar.xz
 
+# ── Tooling scratch ──
+.playwright-mcp/
+
 # ── OS junk ──
 Thumbs.db
 desktop.ini
