@@ -183,7 +183,9 @@ cargo build --release --manifest-path crates\wslfile-shell\Cargo.toml   # shell 
 
 ## Code signing & security
 
-Front-end D is **self-signed** for development and internal sharing. The plan is to apply to **[SignPath Foundation](https://signpath.org/)** (free OV code signing for open-source projects) so released MSIX packages are publicly trusted. (Azure Trusted Signing’s public-trust certificates are not available in every region, including Taiwan.)
+Front-end D is **self-signed** for development and internal sharing. The plan is to apply to **[SignPath Foundation](https://signpath.org/)** (free OV code signing for open-source projects) so released MSIX packages are publicly trusted. (Azure Trusted Signing’s public-trust certificates are not available in every region, including Taiwan.) See the **[Code Signing Policy](docs/CODE-SIGNING-POLICY.md)** for roles and security practices.
+
+wslFile **collects no data** and makes **no network connections** — see the **[Privacy Policy](PRIVACY.md)**.
 
 ## Limitations
 
